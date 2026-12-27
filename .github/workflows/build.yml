@@ -1,0 +1,28 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -o TvStream-rust.zip
+      - run: sh fetch-filters.sh
+      - run: |
+          rustup target add armv7-linux-androideabi aarch64-linux-android
+          cargo install cargo-ndk
+      - run: |
+          export ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME
+          cd adblock-jni
+          cargo ndk -t armeabi-v7a -t arm64-v8a -o ../TvStream/app/src/main/jniLibs build --release
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - run: cd TvStream && gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TvStream-apk
+          path: TvStream/app/build/outputs/apk/debug/*.apk
